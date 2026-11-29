@@ -37,10 +37,12 @@ from healthee.db.claim_sentinel import ClaimRefusedError
 
 pytestmark = pytest.mark.integration
 
-# The 18 tenant tables: MULTI_USER.md §3.2's sixteen plus `subscription` (§12.2, added
-# by 0011) and `device_daily_total` (0017). NOT the tool's source of truth — the tool asks
-# the database. This is the cross-check that the discovery finds them all, so a discovery
-# query that quietly matched nothing could not report green.
+# The 24 tenant tables: MULTI_USER.md §3.2's sixteen plus `subscription` (§12.2, added
+# by 0011), `device_daily_total` (0017), `coach_commitment` (0021) and the five of
+# 0024/0025 (the training plan, its sessions and their revisions, the owner's goals and
+# their dated events). NOT the tool's source of truth — the tool asks the database. This
+# is the cross-check that the discovery finds them all, so a discovery query that quietly
+# matched nothing could not report green.
 #
 # `subscription` belongs in the claim for the same reason every other row does: an
 # owner's entitlement is theirs, and a re-key that moved their health data but left
@@ -50,6 +52,8 @@ _EXPECTED_TENANT_TABLES = {
     "manual_entry", "illness_flag", "recommendation", "finding", "challenge",
     "program", "challenge_outcome", "gps_track", "gps_point", "profile",
     "subscription", "device_daily_total", "coach_commitment",
+    "training_plan", "training_session", "training_session_revision",
+    "owner_goal", "calendar_event",
 }  # fmt: skip
 
 
