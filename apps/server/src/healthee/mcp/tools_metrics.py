@@ -15,7 +15,7 @@ from healthee.core.db import tenant_transaction
 from healthee.core.supabase_auth import RequestUser
 from healthee.insights import coach_tools
 from healthee.mcp.catalogue import BY_KEY, catalogue_payload
-from healthee.mcp.tools_common import bounded, read_as_owner, require_metric
+from healthee.mcp.tools_common import bounded, as_owner_payload, require_metric
 from healthee.read.history import bounded_days, history, history_series
 
 Stat = Literal["avg", "series", "latest", "min", "max", "sum", "trend"]
@@ -62,7 +62,7 @@ def register(server: MCPServer) -> None:
         sparse series says so. Days without a reading are absent, never zero-filled.
         """
         require_metric(metric)
-        return await read_as_owner(ctx, lambda user: series_payload(user, metric, days))
+        return await as_owner_payload(ctx, lambda user: series_payload(user, metric, days))
 
     @server.tool()
     async def metric_stats(
@@ -73,7 +73,7 @@ def register(server: MCPServer) -> None:
         if metric in _NO_STATS:
             return {"metric": metric, "note": "use metric_series for this metric"}
         window = bounded(days)
-        return await read_as_owner(
+        return await as_owner_payload(
             ctx,
             lambda user: coach_tools.query_metric(user.id, user.timezone, metric, window, stat),
         )
@@ -89,7 +89,7 @@ def register(server: MCPServer) -> None:
         """
         require_metric(metric)
         window = bounded(days, lo=7)
-        return await read_as_owner(
+        return await as_owner_payload(
             ctx,
             lambda user: coach_tools.compare_event(user.id, user.timezone, event, metric, window),
         )
@@ -103,4 +103,4 @@ def register(server: MCPServer) -> None:
             with tenant_transaction(user.id) as cur:
                 return history(cur, user.id, user.timezone, metric, days)
 
-        return await read_as_owner(ctx, read)
+        return await as_owner_payload(ctx, read)

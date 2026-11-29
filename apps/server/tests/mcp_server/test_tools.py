@@ -39,6 +39,12 @@ EXPECTED_TOOLS = {
     "recommendations",
     "knowledge_search",
     "knowledge_note",
+    "training_plan_set",
+    "training_plan_get",
+    "training_session_update",
+    "goal_set",
+    "event_add",
+    "log_add",
 }
 
 

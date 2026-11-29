@@ -9,6 +9,10 @@ DNS-rebinding protection is switched off: the SDK enables it only for a loopback
 and would then 421 every request behind nginx (Host is the public name). The bearer token
 is the access control; a rebinding page cannot supply it.
 
+Six narrow write tools (`tools_write`) now live here beside the reads. They write only the
+owner's own training plan, goals, events and logs, and the bearer device token is the same
+credential, and the same revocation path, for writes as for reads.
+
 `mcp_enabled=False` makes `/mcp` a plain 404 (see `_enabled_only`), and the session manager
 is not started.
 """
@@ -26,7 +30,7 @@ from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from healthee.core.config import get_settings
-from healthee.mcp import tools_knowledge, tools_metrics, tools_reads
+from healthee.mcp import tools_knowledge, tools_metrics, tools_reads, tools_write
 from healthee.mcp.auth import DeviceTokenAuth
 
 MOUNT_PATH = "/mcp"
@@ -36,7 +40,11 @@ INSTRUCTIONS = (
     "coverage and data confidence; when coverage is thin or a value is withheld, say so "
     "instead of filling the gap. Research passages carry an evidence grade (Established, "
     "Probable, Emerging, Contested, Myth): cite them by note id and word the claim to "
-    "that grade. Nothing here is medical advice."
+    "that grade. Nothing here is medical advice.\n\n"
+    "The write tools record the owner's own plan, goals, events and journal and nothing "
+    "else: never mark a session done or a goal achieved unless the owner said so, and "
+    "never infer it from a recorded workout — the plan reports the strap's session beside "
+    "a planned one as evidence, which is not the same claim."
 )
 
 
@@ -46,6 +54,7 @@ def build_server() -> MCPServer:
     tools_metrics.register(server)
     tools_reads.register(server)
     tools_knowledge.register(server)
+    tools_write.register(server)
     return server
 
 

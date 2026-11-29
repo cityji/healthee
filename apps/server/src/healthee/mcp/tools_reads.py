@@ -28,7 +28,7 @@ from healthee.api.routers import workouts as workouts_router
 from healthee.core.db import tenant_transaction
 from healthee.core.entitlement import is_premium
 from healthee.core.supabase_auth import RequestUser
-from healthee.mcp.tools_common import bounded, read_as_owner
+from healthee.mcp.tools_common import bounded, as_owner_payload
 from healthee.read.findings import top_findings
 from healthee.read.fitness import workouts_list
 from healthee.read.history import history_series
@@ -81,25 +81,25 @@ def register(server: MCPServer) -> None:
     async def today(ctx: Context, day: str | None = None) -> dict[str, Any]:
         """The `/api/today` snapshot: headline metrics, baselines, findings, as of `day`
         (YYYY-MM-DD, default the owner's today)."""
-        return await read_as_owner(ctx, lambda user: today_router.get_today(user, day))
+        return await as_owner_payload(ctx, lambda user: today_router.get_today(user, day))
 
     @server.tool()
     async def sleep(ctx: Context, day: str | None = None) -> dict[str, Any]:
         """The `/api/sleep` page: the last 30 nights, naps, findings and cutoffs, as of `day`."""
-        return await read_as_owner(ctx, lambda user: sleep_router.get_sleep(user, 30, day))
+        return await as_owner_payload(ctx, lambda user: sleep_router.get_sleep(user, 30, day))
 
     @server.tool()
     async def sleep_health(ctx: Context, days: int = 30) -> dict[str, Any]:
         """Per-night four-check sleep health score with each check's raw measurement."""
         window = bounded(days)
-        return await read_as_owner(
+        return await as_owner_payload(
             ctx, lambda user: sleep_router.get_sleep_health_score(user, window)
         )
 
     @server.tool()
     async def activity(ctx: Context, day: str | None = None) -> dict[str, Any]:
         """The `/api/activity` page: VO2max, training load, MVPA, steps, workouts."""
-        return await read_as_owner(ctx, lambda user: activity_router.get_activity(user, day))
+        return await as_owner_payload(ctx, lambda user: activity_router.get_activity(user, day))
 
     @server.tool()
     async def workouts(ctx: Context, days: int = 30) -> dict[str, Any]:
@@ -108,12 +108,12 @@ def register(server: MCPServer) -> None:
         Each has `start_iso`; pass it to `workout` for the heart-rate profile and zones.
         """
         window = bounded(days)
-        return await read_as_owner(ctx, lambda user: _workouts(user, window))
+        return await as_owner_payload(ctx, lambda user: _workouts(user, window))
 
     @server.tool()
     async def workout(ctx: Context, id: str) -> dict[str, Any]:
         """One workout in detail, by the `start_iso` that `workouts` lists."""
-        return await read_as_owner(ctx, lambda user: workouts_router.get_workout(user, id))
+        return await as_owner_payload(ctx, lambda user: workouts_router.get_workout(user, id))
 
     register_logs_and_recovery(server)
 
@@ -126,21 +126,21 @@ def register_logs_and_recovery(server: MCPServer) -> None:
         """Recovery: today's score and per-factor breakdown, the individual markers
         against the owner's own baseline, and the recent daily history."""
         window = bounded(days)
-        return await read_as_owner(ctx, lambda user: _recovery(user, window))
+        return await as_owner_payload(ctx, lambda user: _recovery(user, window))
 
     @server.tool()
     async def recent_logs(ctx: Context, days: int = 30) -> dict[str, Any]:
         """What the owner logged by hand (caffeine, alcohol, meditation, weight, fasting...)."""
         window = bounded(days)
-        return await read_as_owner(ctx, lambda user: logs_router.get_log_recent(user, window))
+        return await as_owner_payload(ctx, lambda user: logs_router.get_log_recent(user, window))
 
     @server.tool()
     async def findings(ctx: Context) -> dict[str, Any]:
         """The owner's personal correlations, each with its n and effect size."""
-        return await read_as_owner(ctx, _findings)
+        return await as_owner_payload(ctx, _findings)
 
     @server.tool()
     async def recommendations(ctx: Context) -> dict[str, Any]:
         """The last 30 days of recommendations (premium owners; a free owner gets the
         `locked` marker the API returns)."""
-        return await read_as_owner(ctx, _recommendations)
+        return await as_owner_payload(ctx, _recommendations)

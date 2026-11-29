@@ -22,11 +22,42 @@ from healthee.derive._common import Cur
 # second definition (`PERF_AUDIT.md` B4). The client asks for 7.
 MAX_LOG_DAYS = 1825
 
-# Instant kinds (a point event with an amount) vs the two duration kinds.
+# Instant kinds (a point event with an amount) vs the duration kinds.
+#
+# ``note``, ``rpe``, ``supplement`` (instant) and ``nap`` (duration) are JOURNAL kinds: the
+# owner's own record, read back by ``GET /api/log/recent`` and the MCP ``recent_logs`` tool,
+# and that is all they do.
+#
+# ⛔ They are deliberately NOT in ``analytics.metrics.EVENT_KINDS``, so they are absent from
+# ``list_metrics`` and ``compare_event`` cannot correlate them. An entry in ``EVENT_KINDS``
+# is a claim that the server can put a metric beside that event; none of these four has a
+# derive path, a unit the server defines, or a research note, and listing them would
+# advertise an analysis that does not exist.
+#
+# ⛔ A manual ``nap`` entry is NOT the strap's ``sleep_session.kind='nap'``. The sleep
+# page's naps are device-detected sessions and remain the ONE canonical definition of a nap
+# in this product. A manual ``nap`` log is a note that the owner napped; it feeds no derived
+# metric, no sleep total and no debt calculation.
+#
+# ``rpe`` carries whatever scale the owner names in ``unit`` (Borg 6-20, session-RPE 0-10).
+# The server does not pick one, because it has no note grading either and a silently
+# assumed scale would make every stored number ambiguous.
 _INSTANT_KINDS = frozenset(
-    {"caffeine", "alcohol", "water", "food", "med", "symptom", "mood", "habit"}
+    {
+        "caffeine",
+        "alcohol",
+        "water",
+        "food",
+        "med",
+        "symptom",
+        "mood",
+        "habit",
+        "note",
+        "rpe",
+        "supplement",
+    }
 )
-_DURATION_KINDS = frozenset({"meditation", "exercise"})
+_DURATION_KINDS = frozenset({"meditation", "exercise", "nap"})
 
 # ── The bounds on owner-authored free text, and why they are HERE ─────────────
 #
