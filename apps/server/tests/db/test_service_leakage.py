@@ -84,6 +84,11 @@ def two_owners(db: None) -> Iterator[None]:  # noqa: ARG001 — gates on DB reac
         cur.execute("DELETE FROM app_user WHERE id = %s", (OWNER_B,))  # cascades B's rows
 
 
+# A row id, in any payload. Stripped by `_dumped` — see its docstring for the two runs
+# this cost us.
+_UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
+
+
 def _dumped(payload: object) -> str:
     """A payload flattened to text, for 'B's marker must appear nowhere in it' checks.
 
@@ -94,8 +99,18 @@ def _dumped(payload: object) -> str:
     present (a real, time-dependent CI flake). B's markers are all <=5 digits, so
     dropping >=10-digit runs removes the collision source while leaving every marker
     intact; a genuine leak (a standalone `999`, `22000`, B's name) is still caught.
+
+    **Row UUIDs are stripped for the same reason, and it is the same bug.** The timestamp
+    strip above did not cover them, and `log_recent` carries an `id` per entry (the handle
+    `DELETE /api/log/{id}` takes), so the collision came back through a different field:
+    a run failed `test_logs_are_owner_as` on owner A's OWN exercise entry, whose id was
+    `...95a-e60eae999846`. "999" inside a random UUID is about a 1-in-150 event per hex
+    string, which is precisely often enough to be mistaken for a flaky environment rather
+    than a flaky assertion. A UUID is never a marker — B's are decimal numbers and names —
+    so removing them costs the check nothing.
     """
-    return re.sub(r"\d{10,}", "", repr(payload))
+    without_long_numbers = re.sub(r"\d{10,}", "", repr(payload))
+    return _UUID_RE.sub("", without_long_numbers)
 
 
 # ── the read surface, called as owner A ───────────────────────────────────────
