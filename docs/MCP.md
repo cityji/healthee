@@ -1,10 +1,13 @@
 # Healthee over MCP
 
 Healthee can answer an AI tool (Claude Code, Codex, or any client that speaks the
-Model Context Protocol) from your own data. The server exposes a read-only MCP
-endpoint at `/mcp`; you point the tool at it with a token you mint yourself.
+Model Context Protocol) from your own data. The server exposes an MCP endpoint at
+`/mcp`; you point the tool at it with a token you mint yourself.
 
-Nothing is written. There is no tool that logs, adopts, deletes or changes anything.
+Almost all of it reads. Six narrow tools write, and only to things you yourself state:
+your training plan, its sessions, your goals, your dated events and your journal. There
+is no tool that deletes anything, none that touches a measurement the strap recorded,
+and none that can mark a planned session done — only you do that.
 
 ## What it exposes
 
@@ -28,6 +31,32 @@ shows. Research passages carry the evidence grade of the note they come from.
 
 Resources: `healthee://metrics` (the catalogue) and `healthee://knowledge/{note_id}`
 (a note's text).
+
+## What it writes
+
+| Tool | Does |
+|---|---|
+| `training_plan_set(goal, sessions, target_date?)` | creates or replaces the active plan. Each session is one day: a `type` (run, walk, strength, mobility, rest), planned blocks (warm-up, intervals, steady, cool-down, each with minutes, km/h and reps), an HR cap and notes. Replacing **archives** the old plan — nothing is deleted |
+| `training_plan_get` | the active plan, each session's status, the strap's workout on that day beside it, and the adherence tally |
+| `training_session_update(day, …)` | changes one planned day: mark it done, skipped or modified, swap it for something easier, or edit its notes. The previous version is kept in history |
+| `goal_set(name, target_value?, unit?, target_date?, status?)` | creates or updates a goal, matched by name. A goal with no number is remembered and shown, never scored |
+| `event_add(name, day, distance_m?, location?, notes?)` | a dated event such as a race |
+| `log_add(kind, value?, unit?, name?, at?, notes?)` | one journal entry — note, RPE, alcohol, supplement, symptom, nap — into the same store `recent_logs` reads, through the same handler as the app's own log button. `at` with no offset is read in **your** timezone |
+
+### What a write tool will not claim
+
+A session's status is only ever what you said. The strap's workout on the same day is
+reported *beside* the session as evidence that something was done — never as proof the
+planned session was done, and never written into the status. A day that has passed while
+still `planned` is reported as `still_planned`, not as "missed": you have not said, and
+the app does not know. Sessions dated after today count only in `planned`, so tomorrow is
+never a shortfall.
+
+The four journal kinds `log_add` added (`note`, `rpe`, `supplement`, `nap`) are
+deliberately absent from `list_metrics`, so `compare_event` cannot correlate them: none
+has a derive path or a graded note behind it, and listing them would advertise an analysis
+that does not exist. A logged `nap` is your note that you napped — it is not the strap's
+detected nap, which the sleep page still owns as the one definition.
 
 Free and premium gating is the API's: a field the API withholds from a free owner is
 withheld here too, and no tool spends any of your coach allowance.
@@ -95,8 +124,8 @@ whether a token was used after you stopped expecting it to be.
 
 ## Privacy
 
-A token reads only its owner's data: the owner is resolved from the token on every
-request, in one place, and no tool takes an owner argument. Row-level security is
+A token reaches only its owner's data, reading or writing: the owner is resolved from the
+token on every request, in one place, and no tool takes an owner argument. Row-level security is
 underneath, as for every other read. Revoke the token to cut access. What your AI
 tool does with the numbers it reads is up to that tool and its provider; the data
 leaves this server in the answer to the call.

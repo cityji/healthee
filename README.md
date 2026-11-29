@@ -737,10 +737,12 @@ Then bump `apps/mobile/pubspec.yaml` and tag. **Both halves of the version matte
 
 ### 8. Connecting an AI tool (MCP)
 
-The server speaks the Model Context Protocol at `/mcp`: read-only, authenticated by a
-device token (the same kind your phone holds — hashed, labelled, revocable), one token
-per tool. Every metric in the catalogue, the daily reads and the graded research
-corpus are tools; nothing can be written through it.
+The server speaks the Model Context Protocol at `/mcp`, authenticated by a device token
+(the same kind your phone holds — hashed, labelled, revocable), one token per tool. Every
+metric in the catalogue, the daily reads and the graded research corpus are tools. Six
+further tools write, and only to what you state yourself: your training plan and its
+sessions, your goals, your dated events and your journal. Nothing deletes, nothing touches
+a strap measurement, and no tool can mark a planned session done — only you do that.
 
 **Mint a token.** Two ways, pick one:
 
