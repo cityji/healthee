@@ -108,6 +108,7 @@ def seed_every_tenant_table(cur, user_id: UUID) -> None:
         (user_id, MARK),
     )
     _seed_challenge_and_gps(cur, user_id)
+    _seed_training_and_goals(cur, user_id)
 
 
 def _seed_challenge_and_gps(cur, user_id: UUID) -> None:
@@ -140,6 +141,43 @@ def _seed_challenge_and_gps(cur, user_id: UUID) -> None:
     )
 
 
+def _seed_training_and_goals(cur, user_id: UUID) -> None:
+    """0024/0025: the plan, a session of it, that session's revision, a goal, an event.
+
+    The plan is seeded ACTIVE, which is the state the product keeps one of per owner
+    (the partial unique index on `(user_id) WHERE status = 'active'`). That is why
+    `delete_marked` has to clear these rows: the fixture seeds once per test, and a plan
+    left behind would make the next test's INSERT collide with that index rather than
+    fail on anything to do with claiming.
+    """
+    cur.execute(
+        "INSERT INTO training_plan (user_id, goal, target_date) VALUES (%s, %s, %s) RETURNING id",
+        (user_id, MARK, DAY),
+    )
+    plan_id = cur.fetchone()[0]
+    cur.execute(
+        "INSERT INTO training_session (plan_id, user_id, day, session_type, notes) "
+        "VALUES (%s, %s, %s, 'run', %s) RETURNING id",
+        (plan_id, user_id, DAY, MARK),
+    )
+    session_id = cur.fetchone()[0]
+    cur.execute(
+        "INSERT INTO training_session_revision (session_id, user_id, snapshot, reason) "
+        "VALUES (%s, %s, '{}'::jsonb, %s)",
+        (session_id, user_id, MARK),
+    )
+    cur.execute(
+        "INSERT INTO owner_goal (user_id, name, target_date) VALUES (%s, %s, %s) "
+        "ON CONFLICT (user_id, name) DO NOTHING",
+        (user_id, MARK, DAY),
+    )
+    cur.execute(
+        "INSERT INTO calendar_event (user_id, name, day) VALUES (%s, %s, %s) "
+        "ON CONFLICT (user_id, day, name) DO NOTHING",
+        (user_id, MARK, DAY),
+    )
+
+
 def provision(cur, user_id: UUID, email: str, tz: str) -> None:
     """What a first Supabase sign-in leaves behind: an app_user row and nothing else."""
     cur.execute(
@@ -166,6 +204,13 @@ def restore_sentinel(cur) -> None:
 
 def delete_marked(cur) -> None:
     """Remove only the rows these tests seeded, wherever they now live."""
+    # 0024/0025, children before parents (the FKs cascade, but the order is the
+    # claim this file makes everywhere else and reads the same way).
+    cur.execute("DELETE FROM training_session_revision WHERE reason = %s", (MARK,))
+    cur.execute("DELETE FROM training_session WHERE notes = %s", (MARK,))
+    cur.execute("DELETE FROM training_plan WHERE goal = %s", (MARK,))
+    cur.execute("DELETE FROM owner_goal WHERE name = %s", (MARK,))
+    cur.execute("DELETE FROM calendar_event WHERE name = %s", (MARK,))
     cur.execute("DELETE FROM subscription WHERE granted_by = %s", (MARK,))
     cur.execute("DELETE FROM gps_point WHERE ts = %s", (TS,))
     cur.execute("DELETE FROM gps_track WHERE source = %s", (MARK,))
