@@ -6,12 +6,12 @@ from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 from healthee.core.tenancy import SENTINEL_TZ
-from healthee.training.models import PlannedBlock, PlannedSession, TrainingPlanRequest
+from healthee.training.models import PlannedBlock, PlannedSession, SessionType, TrainingPlanRequest
 
 MON = date(2020, 1, 6)  # a Monday; every seeded day sits in January 2020
 
 
-def session(day: date, type_: str = "run", **kw) -> PlannedSession:  # noqa: ANN003
+def session(day: date, type_: SessionType = "run", **kw) -> PlannedSession:  # noqa: ANN003
     return PlannedSession(day=day, type=type_, **kw)
 
 

@@ -57,7 +57,9 @@ def test_a_second_plan_archives_the_first_and_keeps_its_sessions() -> None:
             "SELECT count(*) FROM training_session WHERE user_id = %s AND plan_id = %s",
             (SENTINEL_USER_ID, first["plan_id"]),
         )
-        old_sessions = cur.fetchone()[0]
+        counted = cur.fetchone()
+        assert counted is not None
+        old_sessions = counted[0]
         got = active_plan(cur, SENTINEL_USER_ID, SENTINEL_TZ)
     assert second["archived_plan_ids"] == [first["plan_id"]]
     assert [(p[0], p[1]) for p in plans] == [
