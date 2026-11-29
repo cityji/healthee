@@ -38,9 +38,7 @@ def update_session(cur: Cur, user_id: UUID, req: SessionUpdate) -> dict:
     ``modified``: a swapped session is not a completed one. When it changes only ``notes``
     the status is untouched: editing a note is not a claim about the session.
     """
-    cur.execute(
-        "SELECT id FROM training_plan WHERE user_id = %s AND status = 'active'", (user_id,)
-    )
+    cur.execute("SELECT id FROM training_plan WHERE user_id = %s AND status = 'active'", (user_id,))
     plan = cur.fetchone()
     if plan is None:
         return {"ok": False, "error": "no active training plan"}
@@ -59,8 +57,7 @@ def update_session(cur: Cur, user_id: UUID, req: SessionUpdate) -> dict:
     # Column names come from the hardcoded _COLUMNS constant, never from input.
     query = cast(
         LiteralString,
-        f"UPDATE training_session SET {sets}, updated_at = now() "
-        "WHERE user_id = %s AND id = %s",
+        f"UPDATE training_session SET {sets}, updated_at = now() WHERE user_id = %s AND id = %s",
     )
     cur.execute(query, (*changes.values(), user_id, session_id))
     return {

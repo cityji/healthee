@@ -26,6 +26,7 @@ ADHERENCE_NOTE = (
     "`planned`, so tomorrow is never a shortfall."
 )
 
+
 def _no_plan() -> dict:
     """The payload when the owner has no active plan.
 
@@ -57,8 +58,7 @@ def set_plan(cur: Cur, user_id: UUID, req: TrainingPlanRequest) -> dict:
     )
     archived = [int(r[0]) for r in cur.fetchall()]
     cur.execute(
-        "INSERT INTO training_plan (user_id, goal, target_date) VALUES (%s, %s, %s) "
-        "RETURNING id",
+        "INSERT INTO training_plan (user_id, goal, target_date) VALUES (%s, %s, %s) RETURNING id",
         (user_id, req.goal, req.target_date),
     )
     row = cur.fetchone()
@@ -74,9 +74,7 @@ def set_plan(cur: Cur, user_id: UUID, req: TrainingPlanRequest) -> dict:
     }
 
 
-def _insert_sessions(
-    cur: Cur, user_id: UUID, plan_id: int, sessions: list[PlannedSession]
-) -> None:
+def _insert_sessions(cur: Cur, user_id: UUID, plan_id: int, sessions: list[PlannedSession]) -> None:
     """One ``executemany`` round trip for every session of the plan."""
     if not sessions:
         return

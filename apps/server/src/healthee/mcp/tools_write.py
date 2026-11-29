@@ -128,9 +128,7 @@ def register(server: MCPServer) -> None:
         (YYYY-MM-DD, one session per day) with its planned blocks, an optional heart-rate
         cap and notes; `rest` is a real session type. This records the owner's own plan.
         """
-        req = validated(
-            TrainingPlanRequest, goal=goal, target_date=target_date, sessions=sessions
-        )
+        req = validated(TrainingPlanRequest, goal=goal, target_date=target_date, sessions=sessions)
         return await as_owner_payload(ctx, lambda user: _set_plan(user, req))
 
     @server.tool()
