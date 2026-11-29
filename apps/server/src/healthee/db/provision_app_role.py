@@ -59,12 +59,13 @@ from healthee.core.logging import configure_logging, get_logger
 
 log = get_logger(__name__)
 
-# The 17 tenant tables (MULTI_USER.md §3.2 + `device_daily_total`, 0017) plus the two
-# identity tables the app reads and writes on the auth path: `app_user` (JIT
-# provisioning) and `device_token` (pairing). `schema_migrations` is deliberately
-# absent — only the admin's migration runner touches it.
+# The 23 writable tenant tables (MULTI_USER.md §3.2 + `device_daily_total`, 0017, + the
+# five of 0024/0025; `subscription` is read-only, below) plus the identity tables the
+# app touches on the auth path: `app_user` (JIT provisioning), `device_token` (pairing).
+# `schema_migrations` is deliberately absent — only the admin's migration runner uses it.
 _DML_TABLES: tuple[str, ...] = (
     "app_user",
+    "calendar_event",
     "challenge",
     "challenge_outcome",
     "coach_commitment",
@@ -77,11 +78,15 @@ _DML_TABLES: tuple[str, ...] = (
     "illness_flag",
     "kv",
     "manual_entry",
+    "owner_goal",
     "profile",
     "program",
     "recommendation",
     "sample",
     "sleep_session",
+    "training_plan",
+    "training_session",
+    "training_session_revision",
     "weight_log",
     "workout",
 )
@@ -89,10 +94,15 @@ _DML_TABLES: tuple[str, ...] = (
 # The BIGSERIAL owners. An INSERT into these tables fails without USAGE on the
 # sequence even when the table grant is in place, so they are named, not assumed.
 _SEQUENCES: tuple[str, ...] = (
+    "calendar_event_id_seq",
     "challenge_id_seq",
     "coach_commitment_id_seq",
+    "owner_goal_id_seq",
     "program_id_seq",
     "recommendation_id_seq",
+    "training_plan_id_seq",
+    "training_session_id_seq",
+    "training_session_revision_id_seq",
 )
 
 # Tables the app may READ and must never WRITE (Phase 6.6a, MULTI_USER.md §12.7).

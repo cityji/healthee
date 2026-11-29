@@ -477,6 +477,85 @@ CREATE TABLE IF NOT EXISTS coach_commitment (
 CREATE INDEX IF NOT EXISTS coach_commitment_open_idx
   ON coach_commitment (user_id, status, check_in_on);
 
+-- ── training_plan · training_session · training_session_revision (0024) ───
+-- The plan the owner follows, its dated sessions, and each session's pre-change
+-- snapshot. Replacing a plan ARCHIVES it; the partial unique index makes "one active
+-- plan per owner" a database fact. A session's `status` is only ever what the owner
+-- said — a same-day workout is shown as evidence, never written into it. `session_type`
+-- is the JSON key `type` spelled out so the Python layer cannot shadow the builtin.
+CREATE TABLE IF NOT EXISTS training_plan (
+  id           BIGSERIAL    PRIMARY KEY,
+  user_id      UUID         NOT NULL REFERENCES app_user(id)
+                              ON UPDATE CASCADE ON DELETE CASCADE,
+  goal         TEXT         NOT NULL,
+  target_date  DATE,
+  status       TEXT         NOT NULL DEFAULT 'active',
+  created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  archived_at  TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS training_plan_one_active_idx
+  ON training_plan (user_id) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS training_plan_user_idx ON training_plan (user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS training_session (
+  id            BIGSERIAL    PRIMARY KEY,
+  plan_id       BIGINT       NOT NULL REFERENCES training_plan(id) ON DELETE CASCADE,
+  user_id       UUID         NOT NULL REFERENCES app_user(id)
+                               ON UPDATE CASCADE ON DELETE CASCADE,
+  day           DATE         NOT NULL,
+  session_type  TEXT         NOT NULL,
+  blocks        JSONB        NOT NULL DEFAULT '[]'::jsonb,
+  hr_cap_bpm    INTEGER,
+  notes         TEXT,
+  status        TEXT         NOT NULL DEFAULT 'planned',
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS training_session_day_idx ON training_session (plan_id, day);
+CREATE INDEX IF NOT EXISTS training_session_user_idx ON training_session (user_id, day);
+CREATE TABLE IF NOT EXISTS training_session_revision (
+  id           BIGSERIAL    PRIMARY KEY,
+  session_id   BIGINT       NOT NULL REFERENCES training_session(id) ON DELETE CASCADE,
+  user_id      UUID         NOT NULL REFERENCES app_user(id)
+                               ON UPDATE CASCADE ON DELETE CASCADE,
+  snapshot     JSONB        NOT NULL,
+  reason       TEXT,
+  recorded_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS training_session_revision_idx
+  ON training_session_revision (user_id, session_id, recorded_at DESC);
+
+-- ── owner_goal · calendar_event (0025) ────────────────────────────────────
+-- The owner's own stated goals and the dated events they aim at. `target_value` is
+-- NULLABLE: a goal with no number is remembered and shown, never scored (scoring lives
+-- in `challenge_outcome`). `owner_goal` is not a `challenge` or a `program` rung.
+-- `calendar_event`, not `event`: "event" already means a `manual_entry` occurrence.
+CREATE TABLE IF NOT EXISTS owner_goal (
+  id            BIGSERIAL    PRIMARY KEY,
+  user_id       UUID         NOT NULL REFERENCES app_user(id)
+                               ON UPDATE CASCADE ON DELETE CASCADE,
+  name          TEXT         NOT NULL,
+  target_value  DOUBLE PRECISION,
+  unit          TEXT,
+  target_date   DATE,
+  status        TEXT         NOT NULL DEFAULT 'active',
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS owner_goal_name_idx ON owner_goal (user_id, name);
+CREATE TABLE IF NOT EXISTS calendar_event (
+  id          BIGSERIAL    PRIMARY KEY,
+  user_id     UUID         NOT NULL REFERENCES app_user(id)
+                             ON UPDATE CASCADE ON DELETE CASCADE,
+  name        TEXT         NOT NULL,
+  day         DATE         NOT NULL,
+  distance_m  DOUBLE PRECISION,
+  location    TEXT,
+  notes       TEXT,
+  created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS calendar_event_day_idx ON calendar_event (user_id, day, name);
+CREATE INDEX IF NOT EXISTS calendar_event_user_idx ON calendar_event (user_id, day DESC);
+
 -- ── subscription (0011_subscription) ───────────────────────────────────────
 -- The entitlement row (MULTI_USER.md §12.2): one per owner, the SOLE source of
 -- truth for premium access. `core/entitlement.py` is the only reader and the ops
@@ -522,16 +601,17 @@ CREATE TABLE IF NOT EXISTS subscription (
 --     plain ENABLE already binds it; the admin stays unbound on purpose (migrate,
 --     claim_sentinel and the test reset must all see across owners).
 --
--- The 19 tenant tables, each with `<table>_tenant`:
+-- The 24 tenant tables, each with `<table>_tenant`:
 --   sample · sleep_session · workout · derived_daily · weight_log · kv ·
 --   manual_entry · illness_flag · recommendation · finding · challenge · program ·
 --   challenge_outcome · gps_track · gps_point · profile · subscription ·
---   device_daily_total · coach_commitment
+--   device_daily_total · coach_commitment · training_plan · training_session ·
+--   training_session_revision · owner_goal · calendar_event
 --
--- `device_daily_total` (0017) and `coach_commitment` (0021) declare their own policies
--- in their own migrations, of exactly the shape above — a tenant table added later is
--- policied where it is created, not by editing 0008, which has already been applied
--- everywhere.
+-- `device_daily_total` (0017), `coach_commitment` (0021) and the five tables of
+-- 0024/0025 declare their own policies in their own migrations, of exactly the shape
+-- above — a tenant table added later is policied where it is created, not by editing
+-- 0008, which has already been applied everywhere.
 --
 -- `subscription` (0011) is policied like the rest, and additionally carries a
 -- privilege the others do not need: the app role may only SELECT it, so a request
