@@ -15,7 +15,7 @@ from healthee.core.db import tenant_transaction
 from healthee.core.supabase_auth import RequestUser
 from healthee.insights import coach_tools
 from healthee.mcp.catalogue import BY_KEY, catalogue_payload
-from healthee.mcp.tools_common import bounded, as_owner_payload, require_metric
+from healthee.mcp.tools_common import as_owner_payload, bounded, require_metric
 from healthee.read.history import bounded_days, history, history_series
 
 Stat = Literal["avg", "series", "latest", "min", "max", "sum", "trend"]

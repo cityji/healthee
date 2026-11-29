@@ -28,7 +28,7 @@ from healthee.api.routers import workouts as workouts_router
 from healthee.core.db import tenant_transaction
 from healthee.core.entitlement import is_premium
 from healthee.core.supabase_auth import RequestUser
-from healthee.mcp.tools_common import bounded, as_owner_payload
+from healthee.mcp.tools_common import as_owner_payload, bounded
 from healthee.read.findings import top_findings
 from healthee.read.fitness import workouts_list
 from healthee.read.history import history_series
